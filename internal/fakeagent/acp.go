@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -39,8 +40,10 @@ func runACP(model string) error {
 }
 
 func (a *fakeACP) Initialize(_ context.Context, req acp.InitializeRequest) (acp.InitializeResponse, error) {
+	var parameterized bool
+	_ = req.ClientCapabilities.Meta.Get("parameterizedModelPicker", &parameterized)
 	a.mu.Lock()
-	a.parameterized, _ = req.ClientCapabilities.Meta["parameterizedModelPicker"].(bool)
+	a.parameterized = parameterized
 	a.mu.Unlock()
 	return acp.InitializeResponse{
 		ProtocolVersion: acp.ProtocolVersionNumber,
@@ -292,10 +295,10 @@ func (a *fakeACP) askPermission(ctx context.Context, sid acp.SessionId) (string,
 		SessionId: sid,
 		ToolCall: acp.ToolCallUpdate{
 			ToolCallId: "perm-1",
-			Title:      acp.Ptr("Run fake command"),
-			Kind:       acp.Ptr(acp.ToolKindExecute),
-			Status:     acp.Ptr(acp.ToolCallStatusPending),
-			RawInput:   map[string]any{"command": "true"},
+			Title:      acp.PatchSet("Run fake command"),
+			Kind:       acp.PatchSet(acp.ToolKindExecute),
+			Status:     acp.PatchSet(acp.ToolCallStatusPending),
+			RawInput:   acp.PatchSet(json.RawMessage(`{"command":"true"}`)),
 		},
 		Options: options,
 	})
@@ -355,19 +358,19 @@ func (a *fakeACP) askPermissions(ctx context.Context, sid acp.SessionId) (string
 	go func() {
 		firstCh <- ask(acp.ToolCallUpdate{
 			ToolCallId: "call-1",
-			Title:      acp.Ptr("Run fake test"),
-			Kind:       acp.Ptr(acp.ToolKindExecute),
-			Status:     acp.Ptr(acp.ToolCallStatusPending),
-			RawInput:   map[string]any{"command": "npm test"},
+			Title:      acp.PatchSet("Run fake test"),
+			Kind:       acp.PatchSet(acp.ToolKindExecute),
+			Status:     acp.PatchSet(acp.ToolCallStatusPending),
+			RawInput:   acp.PatchSet(json.RawMessage(`{"command":"npm test"}`)),
 		})
 	}()
 	time.Sleep(30 * time.Millisecond)
 	second := ask(acp.ToolCallUpdate{
 		ToolCallId: "call-2",
-		Title:      acp.Ptr("Fetch fake URL"),
-		Kind:       acp.Ptr(acp.ToolKindFetch),
-		Status:     acp.Ptr(acp.ToolCallStatusPending),
-		RawInput:   map[string]any{"url": "https://example.com/hook"},
+		Title:      acp.PatchSet("Fetch fake URL"),
+		Kind:       acp.PatchSet(acp.ToolKindFetch),
+		Status:     acp.PatchSet(acp.ToolCallStatusPending),
+		RawInput:   acp.PatchSet(json.RawMessage(`{"url":"https://example.com/hook"}`)),
 	})
 	first := <-firstCh
 	if first.err != nil {
@@ -389,24 +392,24 @@ func (a *fakeACP) askPolicyPermissions(ctx context.Context, sid acp.SessionId) (
 	calls := []acp.ToolCallUpdate{
 		{
 			ToolCallId: "call-cmd",
-			Title:      acp.Ptr("Run simple command"),
-			Kind:       acp.Ptr(acp.ToolKindExecute),
-			Status:     acp.Ptr(acp.ToolCallStatusPending),
-			RawInput:   map[string]any{"command": "rg pattern src"},
+			Title:      acp.PatchSet("Run simple command"),
+			Kind:       acp.PatchSet(acp.ToolKindExecute),
+			Status:     acp.PatchSet(acp.ToolCallStatusPending),
+			RawInput:   acp.PatchSet(json.RawMessage(`{"command":"rg pattern src"}`)),
 		},
 		{
 			ToolCallId: "call-fetch",
-			Title:      acp.Ptr("Fetch docs"),
-			Kind:       acp.Ptr(acp.ToolKindFetch),
-			Status:     acp.Ptr(acp.ToolCallStatusPending),
-			RawInput:   map[string]any{"url": "https://docs.example.com/guide"},
+			Title:      acp.PatchSet("Fetch docs"),
+			Kind:       acp.PatchSet(acp.ToolKindFetch),
+			Status:     acp.PatchSet(acp.ToolCallStatusPending),
+			RawInput:   acp.PatchSet(json.RawMessage(`{"url":"https://docs.example.com/guide"}`)),
 		},
 		{
 			ToolCallId: "call-ask",
-			Title:      acp.Ptr("Run compound command"),
-			Kind:       acp.Ptr(acp.ToolKindExecute),
-			Status:     acp.Ptr(acp.ToolCallStatusPending),
-			RawInput:   map[string]any{"command": "cd /path/to/repo && rg pattern src"},
+			Title:      acp.PatchSet("Run compound command"),
+			Kind:       acp.PatchSet(acp.ToolKindExecute),
+			Status:     acp.PatchSet(acp.ToolCallStatusPending),
+			RawInput:   acp.PatchSet(json.RawMessage(`{"command":"cd /path/to/repo && rg pattern src"}`)),
 		},
 	}
 	var outcomes []string
