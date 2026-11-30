@@ -128,7 +128,7 @@ func (s *Session) start(ctx context.Context, opts backend.StartOptions) (acpsdk.
 	init, err := conn.Initialize(ctx, acpsdk.InitializeRequest{
 		ProtocolVersion: acpsdk.ProtocolVersionNumber,
 		ClientCapabilities: acpsdk.ClientCapabilities{
-			Meta: map[string]any{"parameterizedModelPicker": true},
+			Meta: acpsdk.Meta{"parameterizedModelPicker": json.RawMessage("true")},
 		},
 		ClientInfo: &acpsdk.Implementation{Name: "clb", Version: clientVersion()},
 	})
@@ -451,14 +451,8 @@ func permissionRequest(req acpsdk.RequestPermissionRequest) (backend.PermissionR
 	if err != nil {
 		return backend.PermissionRequest{}, err
 	}
-	var title string
-	if req.ToolCall.Title != nil {
-		title = *req.ToolCall.Title
-	}
-	var kind string
-	if req.ToolCall.Kind != nil {
-		kind = string(*req.ToolCall.Kind)
-	}
+	title, _ := req.ToolCall.Title.Value()
+	kind, _ := req.ToolCall.Kind.Value()
 	var options json.RawMessage
 	if len(req.Options) > 0 {
 		options, err = json.Marshal(req.Options)
@@ -470,7 +464,7 @@ func permissionRequest(req acpsdk.RequestPermissionRequest) (backend.PermissionR
 	return backend.PermissionRequest{
 		Title:      title,
 		ToolCallID: string(req.ToolCall.ToolCallId),
-		Kind:       kind,
+		Kind:       string(kind),
 		Command:    command,
 		URL:        url,
 		ToolCall:   toolCall,
@@ -478,8 +472,12 @@ func permissionRequest(req acpsdk.RequestPermissionRequest) (backend.PermissionR
 	}, nil
 }
 
-func commandAndURL(raw any) (command, url string) {
-	fields := rawObject(raw)
+func commandAndURL(raw acpsdk.Patch[json.RawMessage]) (command, url string) {
+	b, ok := raw.Value()
+	if !ok {
+		return "", ""
+	}
+	fields := decodeObject(b)
 	if fields == nil {
 		return "", ""
 	}
@@ -488,30 +486,21 @@ func commandAndURL(raw any) (command, url string) {
 	return command, url
 }
 
-func rawObject(raw any) map[string]any {
-	switch v := raw.(type) {
-	case map[string]any:
-		return v
-	case json.RawMessage:
-		return decodeObject([]byte(v))
-	case []byte:
-		return decodeObject(v)
-	case string:
-		return decodeObject([]byte(v))
-	default:
-		return nil
-	}
-}
-
 func decodeObject(b []byte) map[string]any {
 	if len(b) == 0 {
 		return nil
 	}
 	var fields map[string]any
-	if json.Unmarshal(b, &fields) != nil {
-		return nil
+	if json.Unmarshal(b, &fields) == nil {
+		return fields
 	}
-	return fields
+	var s string
+	if json.Unmarshal(b, &s) == nil && len(s) > 0 {
+		if json.Unmarshal([]byte(s), &fields) == nil {
+			return fields
+		}
+	}
+	return nil
 }
 
 func (client) CompleteElicitation(context.Context, acpsdk.CompleteElicitationNotification) error {

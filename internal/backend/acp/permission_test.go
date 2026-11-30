@@ -25,9 +25,9 @@ func TestRequestPermissionForwardsOptions(t *testing.T) {
 		Options: options,
 		ToolCall: acpsdk.ToolCallUpdate{
 			ToolCallId: "call-1",
-			Title:      &title,
-			Kind:       acpsdk.Ptr(acpsdk.ToolKindExecute),
-			RawInput:   map[string]any{"command": "npm test"},
+			Title:      acpsdk.PatchSet(title),
+			Kind:       acpsdk.PatchSet(acpsdk.ToolKindExecute),
+			RawInput:   acpsdk.PatchSet(json.RawMessage(`{"command":"npm test"}`)),
 		},
 	})
 	if err != nil {
@@ -58,8 +58,8 @@ func TestRequestPermissionReadsURL(t *testing.T) {
 		},
 		ToolCall: acpsdk.ToolCallUpdate{
 			ToolCallId: "call-2",
-			Kind:       acpsdk.Ptr(acpsdk.ToolKindFetch),
-			RawInput:   json.RawMessage(`{"url":"https://example.com/hook"}`),
+			Kind:       acpsdk.PatchSet(acpsdk.ToolKindFetch),
+			RawInput:   acpsdk.PatchSet(json.RawMessage(`{"url":"https://example.com/hook"}`)),
 		},
 	})
 	if err != nil {
